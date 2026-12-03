@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxCommand — Personal Voice Assistant</title>
+
+  <!-- PWA Meta & Manifest -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VoxCommand" />
+
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-alt: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #263449;
+      --primary: #6366f1;
+      --primary-glow: rgba(99, 102, 241, 0.45);
+      --accent: #10b981;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding-bottom: 40px;
+    }
+
+    header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(19, 28, 49, 0.92);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+    .brand h1 { font-size: 1.05rem; font-weight: 700; }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select, input, textarea, button {
+      font-family: inherit;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    select, input, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--primary);
+      border-color: var(--primary);
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: white;
+    }
+
+    .btn-install {
+      background: #059669;
+      border-color: #059669;
+      color: white;
+    }
+
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn-danger { color: #fca5a5; border-color: #7f1d1d; background: #450a0a; }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .mic-card {
+      background: linear-gradient(160deg, #162038 0%, #111827 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .mic-btn {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: none;
+      background: var(--primary);
+      color: white;
+      font-size: 36px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 28px var(--primary-glow);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .mic-btn:active { transform: scale(0.95); }
+
+    .mic-btn.listening {
+      background: var(--danger);
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+      animation: pulse 1.3s infinite;
+    }
+
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      70% { box-shadow: 0 0 0 22px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    .status-text { font-size: 0.9rem; color: var(--muted); }
+    .transcript-box {
+      width: 100%;
+      background: rgba(11, 17, 32, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      min-height: 52px;
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    .reply-box {
+      width: 100%;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .manual-row { width: 100%; display: flex; gap: 8px; }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
+    .chip {
+      font-size: 0.76rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .chip:hover { color: var(--text); border-color: var(--primary); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tab-btn { text-align: center; padding: 10px; }
+    .tab-btn.active { background: var(--primary); border-color: var(--primary); color: white; }
+
+    .section-title { font-size: 0.95rem; font-weight: 700; margin-bottom: 12px; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .item-meta { font-size: 0.78rem; color: var(--muted); word-break: break-all; }
+
+    .timer-pill {
+      display: none;
+      background: #422006;
+      border: 1px solid #d97706;
+      color: #fde68a;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <h1>VoxCommand</h1>
+  </div>
+  <div class="header-actions">
+    <button id="installAppBtn" class="btn-sm btn-install" style="display:none;" onclick="installPWA()">⬇ Install</button>
+    <select id="langSelect" style="width:auto; padding:6px 10px; font-size:0.8rem;" onchange="saveSettings()">
+      <option value="en-IN">English (India)</option>
+      <option value="en-US">English (US)</option>
+    </select>
+    <button class="btn-sm" id="speakToggle" onclick="toggleSpeakReplies()">🔊 Voice: ON</button>
+  </div>
+</header>
+
+<div class="container">
+  <section class="mic-card">
+    <div id="timerPill" class="timer-pill"></div>
+
+    <button id="micBtn" class="mic-btn" onclick="toggleListening()" aria-label="Start Voice Command">
+      🎙️
+    </button>
+
+    <div id="statusText" class="status-text">Tap the mic and say a command</div>
+
+    <div id="transcriptBox" class="transcript-box">
+      <span style="color:var(--muted)">Your spoken command will appear here...</span>
+    </div>
+
+    <div id="replyBox" class="reply-box"></div>
+
+    <form class="manual-row" onsubmit="handleManualSubmit(event)">
+      <input type="text" id="manualInput" placeholder="Or type a command (e.g., call Mom)..." />
+      <button type="submit" class="btn-primary">Run</button>
+    </form>
+
+    <div class="chips">
+      <span class="chip" onclick="runCommand('what time is it')">What time is it?</span>
+      <span class="chip" onclick="runCommand('open tuition')">Open Tuition</span>
+      <span class="chip" onclick="runCommand('search youtube for algebra')">YouTube: Algebra</span>
+      <span class="chip" onclick="runCommand('navigate to railway station')">Maps Navigation</span>
+      <span class="chip" onclick="runCommand('set timer for 1 minute')">1 Min Timer</span>
+    </div>
+  </section>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('commands', this)">Custom Commands</button>
+    <button class="tab-btn" onclick="switchTab('contacts', this)">Contacts</button>
+    <button class="tab-btn" onclick="switchTab('notes', this)">Voice Notes</button>
+  </div>
+
+  <section id="tab-commands" class="card">
+    <div class="section-title">Add Custom Voice Command</div>
+    <form class="stack" onsubmit="addCustomCommand(event)" style="margin-bottom:16px;">
+      <input type="text" id="cmdPhrase" placeholder='When I say (e.g., "open homework" or "flashlight on")' required />
+      <select id="cmdType">
+        <option value="url">Open Website / App Link</option>
+        <option value="webhook">Trigger Webhook silently (e.g., MacroDroid)</option>
+        <option value="speak">Speak Custom Reply</option>
+      </select>
+      <input type="text" id="cmdTarget" placeholder="URL (https://...) or text to speak" required />
+      <button type="submit" class="btn-primary">Save Command</button>
+    </form>
+    <div class="section-title">Saved Commands</div>
+    <div id="commandsList" class="stack"></div>
+  </section>
+
+  <section id="tab-contacts" class="card" style="display:none;">
+    <div class="section-title">Add Voice Contact (For "Call [Name]" &amp; "WhatsApp [Name]")</div>
+    <form class="stack" onsubmit="addContact(event)" style="margin-bottom:16px;">
+      <input type="text" id="contactName" placeholder="Name (e.g., Rahul, Mom)" required />
+      <input type="tel" id="contactPhone" placeholder="Phone with country code (e.g., +919876543210)" required />
+      <button type="submit" class="btn-primary">Save Contact</button>
+    </form>
+    <div class="section-title">Saved Contacts</div>
+    <div id="contactsList" class="stack"></div>
+  </section>
+
+  <section id="tab-notes" class="card" style="display:none;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <span class="section-title" style="margin:0;">Voice Notes</span>
+      <button class="btn-sm" onclick="readAllNotes()">🔊 Read Notes</button>
+    </div>
+    <p style="font-size:0.8rem; color:var(--muted); margin-bottom:12px;">
+      Say <strong>"Take note [your text]"</strong> or <strong>"Read my notes"</strong>.
+    </p>
+    <div id="notesList" class="stack"></div>
+  </section>
+</div>
+
+<script>
+  const STORE_KEY = 'voxcommand_v1';
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  let data = {
+    lang: 'en-IN',
+    speakReplies: true,
+    commands: [
+      { id: 'c1', phrase: 'open tuition', type: 'url', target: 'https://casual-liard.vercel.app/' },
+      { id: 'c2', phrase: 'open telegram', type: 'url', target: 'https://t.me/' }
+    ],
+    contacts: [],
+    notes: []
+  };
+
+  let recognition = null;
+  let isListening = false;
+  let timerInterval = null;
+  let timerEnd = 0;
+  let deferredInstallPrompt = null;
+
+  // --- PWA Install & Service Worker ---
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.warn('SW skipped:', err));
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    document.getElementById('installAppBtn').style.display = 'inline-flex';
+  });
+
+  async function installPWA() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    document.getElementById('installAppBtn').style.display = 'none';
+  }
+
+  // --- Storage ---
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (saved) data = { ...data, ...saved };
+    } catch {}
+    document.getElementById('langSelect').value = data.lang || 'en-IN';
+    updateSpeakButton();
+    renderAll();
+  }
+
+  function save() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  }
+
+  function saveSettings() {
+    data.lang = document.getElementById('langSelect').value;
+    save();
+  }
+
+  function toggleSpeakReplies() {
+    data.speakReplies = !data.speakReplies;
+    save();
+    updateSpeakButton();
+  }
+
+  function updateSpeakButton() {
+    document.getElementById('speakToggle').textContent = data.speakReplies ? '🔊 Voice: ON' : '🔇 Voice: OFF';
+  }
+
+  function escapeHtml(s = '') {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function speak(text) {
+    const replyBox = document.getElementById('replyBox');
+    replyBox.textContent = text;
+    replyBox.style.display = 'block';
+
+    if (!data.speakReplies || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = data.lang;
+    utter.rate = 1.02;
+    window.speechSynthesis.speak(utter);
+  }
+
+  // --- Speech Recognition ---
+  function toggleListening() {
+    if (!SpeechRec) {
+      alert('Speech recognition is not supported in this browser. Please open in Google Chrome.');
+      return;
+    }
+    if (isListening) {
+      recognition.stop();
+      return;
+    }
+
+    recognition = new SpeechRec();
+    recognition.lang = data.lang;
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onstart = () => {
+      isListening = true;
+      document.getElementById('micBtn').classList.add('listening');
+      document.getElementById('statusText').textContent = 'Listening... speak now';
+    };
+
+    recognition.onresult = (event) => {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      document.getElementById('transcriptBox').textContent = transcript;
+
+      if (event.results[event.results.length - 1].isFinal) {
+        runCommand(transcript);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      document.getElementById('statusText').textContent = `Mic error: ${event.error}. Tap mic to try again.`;
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      document.getElementById('micBtn').classList.remove('listening');
+      document.getElementById('statusText').textContent = 'Tap the mic and say a command';
+    };
+
+    recognition.start();
+  }
+
+  function handleManualSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById('manualInput');
+    const cmd = input.value.trim();
+    if (!cmd) return;
+    document.getElementById('transcriptBox').textContent = cmd;
+    runCommand(cmd);
+    input.value = '';
+  }
+
+  // --- Command Router ---
+  function isSafeUrl(url) {
+    return /^(https?:|tel:|sms:|mailto:|tg:|intent:)/i.test(url.trim());
+  }
+
+  function findContact(spokenName) {
+    const target = spokenName.trim().toLowerCase();
+    return data.contacts.find(c => c.name.toLowerCase() === target || target.includes(c.name.toLowerCase()));
+  }
+
+  function runCommand(rawText) {
+    const clean = rawText.trim().replace(/[.?!]+$/, '');
+    const lower = clean.toLowerCase();
+
+    const custom = data.commands.find(c => lower === c.phrase.toLowerCase() || lower.includes(c.phrase.toLowerCase()));
+    if (custom) {
+      if (custom.type === 'speak') {
+        speak(custom.target);
+      } else if (custom.type === 'webhook') {
+        speak(`Triggering ${custom.phrase}`);
+        fetch(custom.target, { mode: 'no-cors' }).catch(() => {});
+      } else if (isSafeUrl(custom.target)) {
+        speak(`Opening ${custom.phrase}`);
+        window.open(custom.target, '_blank');
+      }
+      return;
+    }
+
+    if (lower.startsWith('call ')) {
+      const target = clean.slice(5).trim();
+      const contact = findContact(target);
+      if (contact) {
+        speak(`Calling ${contact.name}`);
+        window.location.href = `tel:${contact.phone.replace(/\s+/g, '')}`;
+      } else if (/^\+?\d[\d\s-]{5,}$/.test(target)) {
+        speak(`Calling ${target}`);
+        window.location.href = `tel:${target.replace(/\s+/g, '')}`;
+      } else {
+        speak(`I couldn't find ${target} in your contacts. Add them in the Contacts tab.`);
+      }
+      return;
+    }
+
+    if (lower.startsWith('whatsapp ') || lower.startsWith('message ')) {
+      const rest = clean.replace(/^(whatsapp|message)\s+/i, '').trim();
+      const matched = data.contacts
+        .slice()
+        .sort((a, b) => b.name.length - a.name.length)
+        .find(c => rest.toLowerCase().startsWith(c.name.toLowerCase()));
+
+      if (matched) {
+        const msg = rest.slice(matched.name.length).trim();
+        const phoneDigits = matched.phone.replace(/[^\d]/g, '');
+        speak(`Opening WhatsApp for ${matched.name}`);
+        window.open(`https://wa.me/${phoneDigits}?text=${encodeURIComponent(msg)}`, '_blank');
+      } else {
+        speak(`Contact not found. Add them under Contacts first.`);
+      }
+      return;
+    }
+
+    if (lower.startsWith('take note ') || lower.startsWith('note ')) {
+      const noteText = clean.replace(/^(take note|note)\s+/i, '').trim();
+      if (noteText) {
+        data.notes.unshift({ id: Date.now().toString(), text: noteText, at: new Date().toLocaleString() });
+        save();
+        renderNotes();
+        speak(`Saved note: ${noteText}`);
+      }
+      return;
+    }
+
+    if (lower.includes('read') && lower.includes('note')) {
+      readAllNotes();
+      return;
+    }
+
+    const timerMatch = lower.match(/timer.*?(\d+)\s*(second|seconds|sec|minute|minutes|min)/);
+    if (timerMatch) {
+      const qty = parseInt(timerMatch[1], 10);
+      const isMin = timerMatch[2].startsWith('min');
+      startTimer(qty * (isMin ? 60 : 1), `${qty} ${timerMatch[2]}`);
+      return;
+    }
+
+    if (lower.startsWith('navigate to ') || lower.startsWith('directions to ')) {
+      const place = clean.replace(/^(navigate to|directions to)\s+/i, '').trim();
+      speak(`Starting directions to ${place}`);
+      window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(place)}`, '_blank');
+      return;
+    }
+
+    if (lower.startsWith('search youtube for ') || lower.startsWith('youtube ')) {
+      const q = clean.replace(/^(search youtube for|youtube)\s+/i, '').trim();
+      speak(`Searching YouTube for ${q}`);
+      window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, '_blank');
+      return;
+    }
+
+    if (lower.startsWith('search google for ') || lower.startsWith('search ')) {
+      const q = clean.replace(/^(search google for|search)\s+/i, '').trim();
+      speak(`Searching Google for ${q}`);
+      window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank');
+      return;
+    }
+
+    if (lower.includes('what time') || lower === 'time') {
+      speak(`The time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+      return;
+    }
+
+    if (lower.includes('what date') || lower.includes("today's date") || lower.includes('what day')) {
+      speak(`Today is ${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`);
+      return;
+    }
+
+    speak(`I heard "${clean}", but no command matched. You can teach me this phrase under Custom Commands!`);
+  }
+
+  // --- Timer ---
+  function startTimer(seconds, label) {
+    clearInterval(timerInterval);
+    timerEnd = Date.now() + seconds * 1000;
+    const pill = document.getElementById('timerPill');
+    pill.style.display = 'inline-block';
+    speak(`Timer set for ${label}`);
+
+    const tick = () => {
+      const rem = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000));
+      const m = String(Math.floor(rem / 60)).padStart(2, '0');
+      const s = String(rem % 60).padStart(2, '0');
+      pill.textContent = `⏱️ ${m}:${s}`;
+      if (rem <= 0) {
+        clearInterval(timerInterval);
+        pill.textContent = '⏰ Time is up!';
+        playBeep();
+        speak('Time is up!');
+      }
+    };
+    tick();
+    timerInterval = setInterval(tick, 500);
+  }
+
+  function playBeep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      osc.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, 600);
+    } catch {}
+  }
+
+  // --- Tabs & Lists ---
+  function switchTab(tab, btn) {
+    ['commands', 'contacts', 'notes'].forEach(t => {
+      document.getElementById(`tab-${t}`).style.display = t === tab ? 'block' : 'none';
+    });
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function addCustomCommand(e) {
+    e.preventDefault();
+    const phrase = document.getElementById('cmdPhrase').value.trim();
+    const type = document.getElementById('cmdType').value;
+    const target = document.getElementById('cmdTarget').value.trim();
+    data.commands.push({ id: Date.now().toString(), phrase, type, target });
+    save();
+    renderCommands();
+    e.target.reset();
+    speak(`Added command ${phrase}`);
+  }
+
+  function deleteCommand(id) {
+    data.commands = data.commands.filter(c => c.id !== id);
+    save(); renderCommands();
+  }
+
+  function addContact(e) {
+    e.preventDefault();
+    const name = document.getElementById('contactName').value.trim();
+    const phone = document.getElementById('contactPhone').value.trim();
+    data.contacts.push({ id: Date.now().toString(), name, phone });
+    save(); renderContacts(); e.target.reset();
+  }
+
+  function deleteContact(id) {
+    data.contacts = data.contacts.filter(c => c.id !== id);
+    save(); renderContacts();
+  }
+
+  function deleteNote(id) {
+    data.notes = data.notes.filter(n => n.id !== id);
+    save(); renderNotes();
+  }
+
+  function readAllNotes() {
+    if (data.notes.length === 0) { speak('You have no saved notes.'); return; }
+    speak('Your notes are: ' + data.notes.slice(0, 5).map(n => n.text).join('. Next: '));
+  }
+
+  function renderAll() { renderCommands(); renderContacts(); renderNotes(); }
+
+  function renderCommands() {
+    const el = document.getElementById('commandsList');
+    el.innerHTML = data.commands.length ? data.commands.map(c => `
+      <div class="item-row">
+        <div>
+          <div style="font-weight:700">"${escapeHtml(c.phrase)}"</div>
+          <div class="item-meta">${escapeHtml(c.type.toUpperCase())} → ${escapeHtml(c.target)}</div>
+        </div>
+        <button class="btn-sm btn-danger" onclick="deleteCommand('${c.id}')">Delete</button>
+      </div>`).join('') : '<div class="item-meta">No custom commands yet.</div>';
+  }
+
+  function renderContacts() {
+    const el = document.getElementById('contactsList');
+    el.innerHTML = data.contacts.length ? data.contacts.map(c => `
+      <div class="item-row">
+        <div>
+          <div style="font-weight:700">${escapeHtml(c.name)}</div>
+          <div class="item-meta">${escapeHtml(c.phone)}</div>
+        </div>
+        <
